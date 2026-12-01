@@ -1017,7 +1017,7 @@
         "</header>" +
         '<section class="sc-card" aria-label="前往學生app">' +
           "<p>中三升中四選科已改為在獨立的<strong>學生app</strong>填寫，學校行政系統不再接受學生提交，以免兩邊重複。</p>" +
-          "<p>請用學校 Google 帳戶（@g.lwfss.edu.hk）登入學生app，選擇班別與學號後填上 1 至 21 優次，並選擇來年數學科修讀語言。</p>" +
+          "<p>請用學校 Google 帳戶（@g.lwfss.edu.hk）登入學生app。若你的登入電郵已在學生名單上，系統會自動確認班別與姓名；否則請自行選擇班別與學號。然後填上 1 至 21 優次，並選擇來年數學科修讀語言。</p>" +
           '<p class="sc-actions" style="text-align:left;margin-top:12px">' +
             '<a class="btn" id="sc-open-student-app" href="' + url + '">前往學生app填寫選科</a>' +
           "</p>" +

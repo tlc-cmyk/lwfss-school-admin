@@ -132,7 +132,7 @@ DDL／RLS：`db/personal_memos.sql`（SELECT／INSERT／UPDATE／DELETE 僅 `own
 
 DDL／RLS：`db/subject_choice.sql`（兩套前端共用同一專案）。本系統前端：`docs/js/subject-choice.js`（教職員管理）。學生填表前端在學生app。寫入另有資料庫觸發器核對 1–21 不重複、必須選數學語言、班別學號必須對得上 2026-2027 中三名單，並在限期過後或鎖定後拒絕學生更新。
 
-現時 `students.email` 全部為空，系統不能單靠電郵自動對學生。學生需在學生app選擇班別（3A–3D）與學號，確認名單上的中／英文姓名後才可提交；提交列以登入電郵＋班別＋學號保存，暫時不會把電郵寫回 `students` 表。
+學生名單的學校 Google 電郵已補上 `students.email`（2026-2027）。學生登入學生app後，若電郵與名單相符，會自動確認班別與姓名，無需再選班別／學號；沒有對應電郵時仍可手動選擇並確認。提交列以登入電郵＋班別＋學號保存。
 
 Supabase Authentication → URL Configuration 的 Redirect URLs 須同時允許學生app，例如 `https://tlc-cmyk.github.io/lwfss-student-app/**`（以及本機預覽 `http://localhost:8080/**`），否則學生登入後無法導回。
 
