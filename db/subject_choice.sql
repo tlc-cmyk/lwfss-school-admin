@@ -1,5 +1,5 @@
 -- 中三升中四選科系統 — Supabase Postgres
--- Academic year 2026-2027 · 21 subjects (X1/X2/X3) · unique ranks 1–21
+-- Academic year 2026-2027 · 23 subjects (X1=7, X2=7, X3=9) · unique ranks 1–23
 -- RLS: school-domain read for catalogue/settings; students write only their
 -- own submission while the round is open; staff read all + lock/deadline.
 
@@ -26,7 +26,7 @@ CREATE INDEX IF NOT EXISTS idx_subject_choice_subjects_block
   ON public.subject_choice_subjects (academic_year, block, sort_order);
 
 COMMENT ON TABLE public.subject_choice_subjects IS
-  'S3→S4 elective catalogue (X1/X2/X3); 21 subjects per academic year';
+  'S3→S4 elective catalogue (X1/X2/X3); 23 subjects per academic year (X1=7, X2=7, X3=9)';
 COMMENT ON COLUMN public.subject_choice_subjects.medium IS
   'cmi / emi / empty; visual annotation only';
 COMMENT ON COLUMN public.subject_choice_subjects.pair_group IS
@@ -86,9 +86,9 @@ CREATE INDEX IF NOT EXISTS idx_subject_choice_submissions_student
   ON public.subject_choice_submissions (student_id);
 
 COMMENT ON TABLE public.subject_choice_submissions IS
-  'One student submission per academic year: official S3 choices or S4 trial, maths language + unique ranks 1–21';
+  'One student submission per academic year: official S3 choices or S4 trial, maths language + unique ranks 1–23';
 COMMENT ON COLUMN public.subject_choice_submissions.ranks IS
-  'JSON object keyed by subject code, values integers 1–21, each used once';
+  'JSON object keyed by subject code, values integers 1–23, each used once; ranks 1–21 cycle X1,X2,X3; ranks 22–23 are X3';
 COMMENT ON COLUMN public.subject_choice_submissions.maths_language IS
   '希望中四修讀數學科的語言：中文 or 英文';
 COMMENT ON COLUMN public.subject_choice_submissions.owner_email IS
@@ -153,6 +153,7 @@ DECLARE
   seen int[] := ARRAY[]::int[];
   r numeric;
   v text;
+  n_subj int;
 BEGIN
   NEW.owner_email := lower(btrim(NEW.owner_email));
   NEW.class_code := upper(btrim(NEW.class_code));
@@ -208,7 +209,7 @@ BEGIN
   NEW.english_name := COALESCE(roster.english_name, '');
 
   IF jsonb_typeof(NEW.ranks) IS DISTINCT FROM 'object' THEN
-    RAISE EXCEPTION '必須為全部 21 個科目各填一個優次'
+    RAISE EXCEPTION '必須為全部科目各填一個優次'
       USING ERRCODE = 'check_violation';
   END IF;
 
@@ -221,8 +222,10 @@ BEGIN
     INTO rank_codes
   FROM jsonb_object_keys(NEW.ranks) AS k;
 
+  n_subj := cardinality(subj_codes);
+
   IF rank_codes IS DISTINCT FROM subj_codes THEN
-    RAISE EXCEPTION '必須為全部 21 個科目各填一個優次'
+    RAISE EXCEPTION '必須為全部 % 個科目各填一個優次', n_subj
       USING ERRCODE = 'check_violation';
   END IF;
 
@@ -235,11 +238,11 @@ BEGIN
     ELSIF jsonb_typeof(rec.value) = 'string' AND v ~ '^[0-9]+$' THEN
       r := v::numeric;
     ELSE
-      RAISE EXCEPTION '優次必須是 1 至 21 的整數'
+      RAISE EXCEPTION '優次必須是 1 至 % 的整數', n_subj
         USING ERRCODE = 'check_violation';
     END IF;
-    IF r <> trunc(r) OR r < 1 OR r > 21 THEN
-      RAISE EXCEPTION '優次必須是 1 至 21 的整數'
+    IF r <> trunc(r) OR r < 1 OR r > n_subj THEN
+      RAISE EXCEPTION '優次必須是 1 至 % 的整數', n_subj
         USING ERRCODE = 'check_violation';
     END IF;
     IF r::int = ANY (seen) THEN
@@ -249,8 +252,8 @@ BEGIN
     seen := seen || r::int;
   END LOOP;
 
-  IF cardinality(seen) <> 21 THEN
-    RAISE EXCEPTION '必須填滿 1 至 21，數字不可重複'
+  IF cardinality(seen) <> n_subj THEN
+    RAISE EXCEPTION '必須填滿 1 至 %，數字不可重複', n_subj
       USING ERRCODE = 'check_violation';
   END IF;
 
@@ -259,14 +262,14 @@ BEGIN
     FROM public.subject_choice_subjects s
     WHERE s.academic_year = NEW.academic_year
   LOOP
-    IF rec.block = 'x1' AND rec.rank % 3 <> 1 THEN
+    IF rec.block = 'x1' AND (rec.rank % 3 <> 1 OR rec.rank > 21) THEN
       RAISE EXCEPTION 'X1 科目的優次只能是 1、4、7、10、13、16、19'
         USING ERRCODE = 'check_violation';
-    ELSIF rec.block = 'x2' AND rec.rank % 3 <> 2 THEN
+    ELSIF rec.block = 'x2' AND (rec.rank % 3 <> 2 OR rec.rank > 21) THEN
       RAISE EXCEPTION 'X2 科目的優次只能是 2、5、8、11、14、17、20'
         USING ERRCODE = 'check_violation';
-    ELSIF rec.block = 'x3' AND rec.rank % 3 <> 0 THEN
-      RAISE EXCEPTION 'X3 科目的優次只能是 3、6、9、12、15、18、21'
+    ELSIF rec.block = 'x3' AND rec.rank % 3 <> 0 AND rec.rank NOT IN (22, 23) THEN
+      RAISE EXCEPTION 'X3 科目的優次只能是 3、6、9、12、15、18、21、22、23'
         USING ERRCODE = 'check_violation';
     END IF;
   END LOOP;
@@ -414,5 +417,7 @@ VALUES
   ('x3_m2',        '2026-2027', 'x3', '數學延伸單元2 (M2)',             4, false, 'emi', ''),
   ('x3_apl_eng',   '2026-2027', 'x3', '服務業專業英語(ApL)',            5, true,  'emi', ''),
   ('x3_apl_cmed',  '2026-2027', 'x3', '中醫藥學基礎(ApL)',              6, true,  'cmi', ''),
-  ('x3_apl_mkt_ai','2026-2027', 'x3', '意見領袖市場學與生成式人工智能(APL)', 7, true, 'cmi', '')
+  ('x3_apl_mkt_ai','2026-2027', 'x3', '意見領袖市場學與生成式人工智能(APL)', 7, true, 'cmi', ''),
+  ('x3_music',     '2026-2027', 'x3', '音樂（聯校合辦課程）',               8, false, 'cmi', ''),
+  ('x3_pe',        '2026-2027', 'x3', '體育（聯校合辦課程）',               9, false, 'cmi', '')
 ON CONFLICT (academic_year, code) DO NOTHING;
