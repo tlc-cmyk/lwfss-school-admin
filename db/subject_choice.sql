@@ -394,8 +394,8 @@ VALUES
   ('x3_bio',       '2026-2027', 'x3', 'Biology',                        1, false, 'emi', 'bio'),
   ('x3_phy',       '2026-2027', 'x3', '物理',                           2, false, 'cmi', 'phy'),
   ('x3_geog',      '2026-2027', 'x3', '地理3',                          3, false, 'cmi', 'geog'),
-  ('x3_m2',        '2026-2027', 'x3', '數學延伸單元2 (M2)',             4, false, '',    ''),
-  ('x3_apl_eng',   '2026-2027', 'x3', '服務業專業英語(ApL)',            5, true,  '',    ''),
+  ('x3_m2',        '2026-2027', 'x3', '數學延伸單元2 (M2)',             4, false, 'emi', ''),
+  ('x3_apl_eng',   '2026-2027', 'x3', '服務業專業英語(ApL)',            5, true,  'emi', ''),
   ('x3_apl_cmed',  '2026-2027', 'x3', '中醫藥學基礎(ApL)',              6, true,  '',    ''),
   ('x3_apl_mkt_ai','2026-2027', 'x3', '意見領袖市場學與生成式人工智能(APL)', 7, true, '', '')
 ON CONFLICT (academic_year, code) DO NOTHING;
