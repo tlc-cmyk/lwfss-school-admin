@@ -70,8 +70,8 @@ CREATE TABLE IF NOT EXISTS public.subject_choice_submissions (
     CHECK (owner_email ~~* '%@g.lwfss.edu.hk'),
   CONSTRAINT subject_choice_submissions_class_no_ok
     CHECK (class_no > 0),
-  CONSTRAINT subject_choice_submissions_s3_class
-    CHECK (class_code IN ('3A', '3B', '3C', '3D')),
+  CONSTRAINT subject_choice_submissions_class_ok
+    CHECK (class_code IN ('3A', '3B', '3C', '3D', '4A', '4B', '4C', '4D')),
   CONSTRAINT subject_choice_submissions_maths_ok
     CHECK (maths_language IN ('中文', '英文')),
   CONSTRAINT subject_choice_submissions_year_email_unique
@@ -86,7 +86,7 @@ CREATE INDEX IF NOT EXISTS idx_subject_choice_submissions_student
   ON public.subject_choice_submissions (student_id);
 
 COMMENT ON TABLE public.subject_choice_submissions IS
-  'One S3 student submission per academic year: maths language + unique ranks 1–21';
+  'One student submission per academic year: official S3 choices or S4 trial, maths language + unique ranks 1–21';
 COMMENT ON COLUMN public.subject_choice_submissions.ranks IS
   'JSON object keyed by subject code, values integers 1–21, each used once';
 COMMENT ON COLUMN public.subject_choice_submissions.maths_language IS
@@ -199,7 +199,7 @@ BEGIN
     AND s.class_no = NEW.class_no;
 
   IF NOT FOUND THEN
-    RAISE EXCEPTION '找不到對應的中三學生名單記錄'
+    RAISE EXCEPTION '找不到對應的學生名單記錄'
       USING ERRCODE = 'check_violation';
   END IF;
 

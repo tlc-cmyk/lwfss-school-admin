@@ -3,6 +3,8 @@
 
   var ACADEMIC_YEAR = "2026-2027";
   var S3_CLASSES = ["3A", "3B", "3C", "3D"];
+  var S4_CLASSES = ["4A", "4B", "4C", "4D"];
+  var ELIGIBLE_CLASSES = S3_CLASSES.concat(S4_CLASSES);
   var BLOCK_META = {
     x1: { title: "X1 選修一", range: "1-21" },
     x2: { title: "X2 選修二", range: "1-21" },
@@ -29,10 +31,29 @@
   };
   var ranks = {};
   var mathsLanguage = "";
-  var staffFilter = { classCode: "", maths: "", status: "" };
+  var staffFilter = { cohort: "s3", classCode: "", maths: "", status: "" };
   var staffSaving = false;
 
   function $(id) { return document.getElementById(id); }
+
+  function isS4Class(code) {
+    return S4_CLASSES.indexOf(code) !== -1;
+  }
+
+  function isEligibleClass(code) {
+    return ELIGIBLE_CLASSES.indexOf(code) !== -1;
+  }
+
+  function classesForCohort(cohort) {
+    return cohort === "s4" ? S4_CLASSES : S3_CLASSES;
+  }
+
+  function rosterForCohort(cohort) {
+    var classes = classesForCohort(cohort || "s3");
+    return roster.filter(function (s) {
+      return classes.indexOf(s.class_code) !== -1;
+    });
+  }
 
   function escapeHtml(s) {
     return String(s == null ? "" : s)
@@ -218,7 +239,7 @@
     if (/優次數字不可重複/.test(msg)) return "優次數字不可重複。";
     if (/必須為全部 21|必須填滿/.test(msg)) return "必須為全部 21 個科目各填一個不重複的優次（1 至 21）。";
     if (/數學科修讀的語言/.test(msg)) return "請選擇來年數學科修讀的語言（中文或英文）。";
-    if (/找不到對應的中三/.test(msg)) return "找不到對應的中三學生名單記錄，請核對班別與學號。";
+    if (/找不到對應的(中三)?學生名單/.test(msg)) return "找不到對應的學生名單記錄，請核對班別與學號。";
     if (/不能更改已提交的班別/.test(msg)) return "不能更改已提交的班別或學號。如填錯，請聯絡老師。";
     if (/duplicate key|unique/i.test(msg) && /class/i.test(msg)) {
       return "此班別與學號已有其他帳戶提交，請核對後再試，或請老師協助處理。";
@@ -259,7 +280,7 @@
       .from("students")
       .select("id, class_code, class_no, chinese_name, english_name, email, academic_year")
       .eq("academic_year", ACADEMIC_YEAR)
-      .in("class_code", S3_CLASSES)
+      .in("class_code", ELIGIBLE_CLASSES)
       .order("class_code")
       .order("class_no");
     if (res.error) throw res.error;
@@ -634,7 +655,7 @@
     } else {
       var matched = matchRosterByEmail(email);
       if (matched) {
-        if (S3_CLASSES.indexOf(matched.class_code) === -1) {
+        if (!isEligibleClass(matched.class_code)) {
           renderNotEligible();
           return;
         }
@@ -705,7 +726,7 @@
 
   function filteredRosterRows() {
     var f = staffFilter;
-    return roster.filter(function (s) {
+    return rosterForCohort(f.cohort).filter(function (s) {
       if (f.classCode && s.class_code !== f.classCode) return false;
       var sub = subByStudent(s.class_code, s.class_no);
       if (f.status === "submitted" && !sub) return false;
@@ -719,8 +740,10 @@
 
   function firstChoiceCounts() {
     var counts = {};
+    var classes = classesForCohort(staffFilter.cohort || "s3");
     subjects.forEach(function (s) { counts[s.code] = 0; });
     staffSubs.forEach(function (sub) {
+      if (classes.indexOf(sub.class_code) === -1) return;
       var r = sub.ranks || {};
       subjects.forEach(function (s) {
         if (Number(r[s.code]) === 1) counts[s.code] += 1;
@@ -731,13 +754,19 @@
 
   function renderStaff() {
     if (!root) return;
-    var submittedN = staffSubs.length;
-    var totalN = roster.length;
+    var cohort = staffFilter.cohort || "s3";
+    var cohortRoster = rosterForCohort(cohort);
+    var submittedN = cohortRoster.filter(function (s) {
+      return !!subByStudent(s.class_code, s.class_no);
+    }).length;
+    var totalN = cohortRoster.length;
     var pendingN = Math.max(0, totalN - submittedN);
     var counts = firstChoiceCounts();
     var rows = filteredRosterRows();
+    var isTrial = cohort === "s4";
+    var rosterLabel = isTrial ? "中四試用名單" : "中三名單";
 
-    var classOpts = S3_CLASSES.map(function (c) {
+    var classOpts = classesForCohort(cohort).map(function (c) {
       return '<option value="' + c + '"' + (staffFilter.classCode === c ? " selected" : "") + ">" + c + "</option>";
     }).join("");
 
@@ -799,7 +828,7 @@
         "</header>" +
         '<section class="sc-card sc-settings" aria-label="選科設定">' +
           "<h3>學生填表網址</h3>" +
-          '<p class="sc-hint">請將以下學生app連結轉發給中三同學。學生只在學生app填表，不會在本行政系統提交。</p>' +
+          '<p class="sc-hint">請將以下學生app連結轉發給中三同學，亦可請中四同學登入試用。學生只在學生app填表。中四提交只作測試，不會計入中三正式選科結果。</p>' +
           '<p class="sc-share-url"><a href="' + studentAppUrl() + '" id="sc-student-app-link">' + studentAppUrl() + "</a></p>" +
           '<p class="sc-settings-actions" style="margin-bottom:16px">' +
             '<button type="button" class="btn" id="sc-copy-student-url">複製連結</button>' +
@@ -822,17 +851,22 @@
         "</section>" +
         '<section class="sc-card sc-summary" aria-label="提交概況">' +
           "<h3>提交概況</h3>" +
-          '<p>中三名單 <strong>' + totalN + "</strong> 人，已提交 <strong>" + submittedN +
+          '<p>' + rosterLabel + " <strong>" + totalN + "</strong> 人，已提交 <strong>" + submittedN +
             "</strong>，未提交 <strong>" + pendingN + "</strong>。</p>" +
+          (isTrial ? '<p class="sc-hint">以下為中四試用數據，不會計入中三正式選科結果。</p>' : "") +
           '<h4 class="sc-count-title">各科第一志願人數</h4>' +
           '<div class="sc-counts">' + firstHtml + "</div>" +
         "</section>" +
         '<section class="sc-card sc-list" aria-label="學生提交名單">' +
           '<div class="sc-list-head">' +
-            "<h3>學生名單</h3>" +
+            "<h3>" + (isTrial ? "中四試用名單" : "中三學生名單") + "</h3>" +
             '<button type="button" class="btn" id="sc-export">匯出 CSV</button>' +
           "</div>" +
           '<div class="sc-filters">' +
+            '<label>名單 <select id="sc-filter-cohort">' +
+              '<option value="s3"' + (cohort === "s3" ? " selected" : "") + ">中三（正式選科）</option>" +
+              '<option value="s4"' + (isTrial ? " selected" : "") + ">中四（試用）</option>" +
+            "</select></label>" +
             '<label>班別 <select id="sc-filter-class">' +
               '<option value="">全部</option>' + classOpts +
             "</select></label>" +
@@ -885,11 +919,17 @@
     }
     $("sc-save-settings") && $("sc-save-settings").addEventListener("click", saveSettings);
     $("sc-export") && $("sc-export").addEventListener("click", exportCsv);
-    ["sc-filter-class", "sc-filter-maths", "sc-filter-status"].forEach(function (id) {
+    ["sc-filter-cohort", "sc-filter-class", "sc-filter-maths", "sc-filter-status"].forEach(function (id) {
       var el = $(id);
       if (!el) return;
       el.addEventListener("change", function () {
-        staffFilter.classCode = ($("sc-filter-class") || {}).value || "";
+        var nextCohort = ($("sc-filter-cohort") || {}).value || "s3";
+        if (nextCohort !== staffFilter.cohort) {
+          staffFilter.cohort = nextCohort;
+          staffFilter.classCode = "";
+        } else {
+          staffFilter.classCode = ($("sc-filter-class") || {}).value || "";
+        }
         staffFilter.maths = ($("sc-filter-maths") || {}).value || "";
         staffFilter.status = ($("sc-filter-status") || {}).value || "";
         renderStaff();
@@ -997,7 +1037,7 @@
     var blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
     var a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "中三選科_" + ACADEMIC_YEAR + ".csv";
+    a.download = (staffFilter.cohort === "s4" ? "中四試用選科_" : "中三選科_") + ACADEMIC_YEAR + ".csv";
     document.body.appendChild(a);
     a.click();
     setTimeout(function () {
