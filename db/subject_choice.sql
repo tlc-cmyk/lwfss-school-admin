@@ -254,6 +254,23 @@ BEGIN
       USING ERRCODE = 'check_violation';
   END IF;
 
+  FOR rec IN
+    SELECT s.block, (NEW.ranks ->> s.code)::int AS rank
+    FROM public.subject_choice_subjects s
+    WHERE s.academic_year = NEW.academic_year
+  LOOP
+    IF rec.block = 'x1' AND rec.rank % 3 <> 1 THEN
+      RAISE EXCEPTION 'X1 科目的優次只能是 1、4、7、10、13、16、19'
+        USING ERRCODE = 'check_violation';
+    ELSIF rec.block = 'x2' AND rec.rank % 3 <> 2 THEN
+      RAISE EXCEPTION 'X2 科目的優次只能是 2、5、8、11、14、17、20'
+        USING ERRCODE = 'check_violation';
+    ELSIF rec.block = 'x3' AND rec.rank % 3 <> 0 THEN
+      RAISE EXCEPTION 'X3 科目的優次只能是 3、6、9、12、15、18、21'
+        USING ERRCODE = 'check_violation';
+    END IF;
+  END LOOP;
+
   RETURN NEW;
 END;
 $$;

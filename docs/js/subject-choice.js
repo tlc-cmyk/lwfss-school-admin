@@ -6,9 +6,9 @@
   var S4_CLASSES = ["4A", "4B", "4C", "4D"];
   var ELIGIBLE_CLASSES = S3_CLASSES.concat(S4_CLASSES);
   var BLOCK_META = {
-    x1: { title: "X1 選修一", range: "1-21" },
-    x2: { title: "X2 選修二", range: "1-21" },
-    x3: { title: "X3 選修三", range: "1-21" }
+    x1: { title: "X1 選修一", range: "1、4、7、10、13、16、19", firstRank: 1 },
+    x2: { title: "X2 選修二", range: "2、5、8、11、14、17、20", firstRank: 2 },
+    x3: { title: "X3 選修三", range: "3、6、9、12、15、18、21", firstRank: 3 }
   };
   var MEDIUM_LABEL = { cmi: "中", emi: "英" };
 
@@ -738,6 +738,13 @@
     });
   }
 
+  function firstRankForBlock(block) {
+    if (BLOCK_META[block] && BLOCK_META[block].firstRank) return BLOCK_META[block].firstRank;
+    if (block === "x2") return 2;
+    if (block === "x3") return 3;
+    return 1;
+  }
+
   function firstChoiceCounts() {
     var counts = {};
     var classes = classesForCohort(staffFilter.cohort || "s3");
@@ -746,10 +753,30 @@
       if (classes.indexOf(sub.class_code) === -1) return;
       var r = sub.ranks || {};
       subjects.forEach(function (s) {
-        if (Number(r[s.code]) === 1) counts[s.code] += 1;
+        if (Number(r[s.code]) === firstRankForBlock(s.block)) counts[s.code] += 1;
       });
     });
     return counts;
+  }
+
+  function blockFirstPicks(ranks) {
+    var picks = { x1: "", x2: "", x3: "" };
+    if (!ranks) return picks;
+    subjects.forEach(function (subj) {
+      var want = firstRankForBlock(subj.block);
+      if (Number(ranks[subj.code]) === want) picks[subj.block] = subj.display_name;
+    });
+    return picks;
+  }
+
+  function blockFirstsHtml(ranks) {
+    if (!ranks) return "—";
+    var picks = blockFirstPicks(ranks);
+    return ["x1", "x2", "x3"].map(function (block) {
+      var name = picks[block] || "—";
+      return '<div><span class="sc-block-first-lab">' + block.toUpperCase() + "</span> " +
+        escapeHtml(name) + "</div>";
+    }).join("");
   }
 
   function renderStaff() {
@@ -777,7 +804,8 @@
           escapeHtml(s.display_name) + '</span><strong>' + (counts[s.code] || 0) + "</strong></li>";
       }).join("");
       return '<div class="sc-count-col sc-block-' + block + '">' +
-        '<h4>' + escapeHtml(meta.title) + "</h4><ul>" + items + "</ul></div>";
+        '<h4>' + escapeHtml(meta.title) +
+          '<span class="muted"> · 優次 ' + firstRankForBlock(block) + "</span></h4><ul>" + items + "</ul></div>";
     }).join("");
 
     var tableRows = rows.map(function (s) {
@@ -786,14 +814,7 @@
         ? '<span class="sc-pill sc-pill-ok">已提交</span>'
         : '<span class="sc-pill sc-pill-wait">未提交</span>';
       var maths = sub ? (sub.maths_language === "英文" ? "英文修讀" : "中文修讀") : "—";
-      var first = "—";
-      if (sub && sub.ranks) {
-        var top = null;
-        subjects.forEach(function (subj) {
-          if (Number(sub.ranks[subj.code]) === 1) top = subj.display_name;
-        });
-        if (top) first = top;
-      }
+      var first = sub && sub.ranks ? blockFirstsHtml(sub.ranks) : "—";
       var when = sub ? formatHkDateTime(sub.updated_at || sub.submitted_at) : "—";
       var mail = sub ? escapeHtml(sub.owner_email) : "—";
       var del = sub
@@ -807,7 +828,7 @@
         "</td>" +
         "<td>" + status + "</td>" +
         "<td>" + escapeHtml(maths) + "</td>" +
-        "<td>" + escapeHtml(first) + "</td>" +
+        "<td class=\"sc-block-firsts\">" + first + "</td>" +
         "<td class=\"sc-when\">" + escapeHtml(when) + "</td>" +
         "<td class=\"sc-mail\">" + mail + "</td>" +
         "<td>" + del + "</td>" +
@@ -854,7 +875,8 @@
           '<p>' + rosterLabel + " <strong>" + totalN + "</strong> 人，已提交 <strong>" + submittedN +
             "</strong>，未提交 <strong>" + pendingN + "</strong>。</p>" +
           (isTrial ? '<p class="sc-hint">以下為中四試用數據，不會計入中三正式選科結果。</p>' : "") +
-          '<h4 class="sc-count-title">各科第一志願人數</h4>' +
+          '<h4 class="sc-count-title">各組第一志願人數</h4>' +
+          '<p class="sc-hint">各組第一志願是該組合最優先的科目：X1 為優次 1、X2 為優次 2、X3 為優次 3。下列數字是目前所選名單（中三正式或中四試用）之中，把該科填為該組第一志願的人數。</p>' +
           '<div class="sc-counts">' + firstHtml + "</div>" +
         "</section>" +
         '<section class="sc-card sc-list" aria-label="學生提交名單">' +
@@ -886,7 +908,7 @@
             '<table class="sc-admin-table">' +
               "<thead><tr>" +
                 "<th>班別</th><th>學號</th><th>姓名</th><th>狀態</th><th>數學語言</th>" +
-                "<th>第一志願</th><th>最後儲存</th><th>提交帳戶</th><th></th>" +
+                "<th>各組第一志願</th><th>最後儲存</th><th>提交帳戶</th><th></th>" +
               "</tr></thead>" +
               "<tbody>" + tableRows + "</tbody>" +
             "</table>" +
@@ -1004,7 +1026,7 @@
 
   function exportCsv() {
     var rows = filteredRosterRows();
-    var cols = ["班別", "學號", "中文姓名", "英文姓名", "狀態", "數學語言", "提交帳戶", "首次提交", "最後儲存"];
+    var cols = ["班別", "學號", "中文姓名", "英文姓名", "狀態", "數學語言", "提交帳戶", "首次提交", "最後儲存", "X1第一志願", "X2第一志願", "X3第一志願"];
     subjects.slice().sort(function (a, b) {
       if (a.block !== b.block) return a.block < b.block ? -1 : 1;
       return a.sort_order - b.sort_order;
@@ -1024,7 +1046,10 @@
         sub ? (sub.maths_language === "英文" ? "英文修讀" : "中文修讀") : "",
         sub ? sub.owner_email : "",
         sub ? formatHkDateTime(sub.submitted_at) : "",
-        sub ? formatHkDateTime(sub.updated_at) : ""
+        sub ? formatHkDateTime(sub.updated_at) : "",
+        sub && sub.ranks ? blockFirstPicks(sub.ranks).x1 : "",
+        sub && sub.ranks ? blockFirstPicks(sub.ranks).x2 : "",
+        sub && sub.ranks ? blockFirstPicks(sub.ranks).x3 : ""
       ];
       subjects.slice().sort(function (a, b) {
         if (a.block !== b.block) return a.block < b.block ? -1 : 1;

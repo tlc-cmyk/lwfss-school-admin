@@ -6758,6 +6758,9 @@ html[data-theme="dark"] .ict-quiz-stem .q-fig { background: #fff; }
 .sc-admin-table th { font-size: 0.78rem; color: var(--muted); font-weight: 700; }
 .sc-en { font-size: 0.78rem; }
 .sc-when, .sc-mail { font-size: 0.78rem; word-break: break-all; }
+.sc-block-firsts { font-size: 0.82rem; line-height: 1.45; }
+.sc-block-first-lab { color: var(--muted); font-weight: 700; margin-right: 4px; }
+
 .sc-pill {
   display: inline-block;
   font-size: 0.75rem;
