@@ -33,10 +33,9 @@
     if (!session || session.method !== "supabase") return false;
     var email = (session.email || "").toLowerCase();
     if (!email) return false;
-    if (window.SchoolAdminAuth && SchoolAdminAuth.emailAllowed) {
-      return SchoolAdminAuth.emailAllowed(email);
-    }
-    return /@g\.lwfss\.edu\.hk$/i.test(email);
+    var auth = window.SchoolAdminAuth;
+    if (auth && typeof auth.isTlcEmail === "function") return auth.isTlcEmail(session);
+    return email === "tlc@g.lwfss.edu.hk";
   }
 
   function storeKey() {
@@ -594,6 +593,7 @@
   }
 
   function show() {
+    if (!canUseQuiz(getSession())) return;
     render();
   }
 

@@ -3525,8 +3525,24 @@
     listEl.innerHTML = html.join("");
   }
 
+    var TLC_ONLY_PANELS = {
+      "subject-choice": true,
+      "ict-quiz": true,
+      "gate-att": true,
+      "almanac": true
+    };
+
+    function canOpenHomePanel(panelId) {
+      if (!panelId || !TLC_ONLY_PANELS[panelId]) return true;
+      var auth = window.SchoolAdminAuth;
+      if (auth && typeof auth.isTlcEmail === "function") return auth.isTlcEmail(getSession());
+      var session = getSession();
+      return !!(session && String(session.email || "").toLowerCase() === "tlc@g.lwfss.edu.hk");
+    }
+
     function switchHomePanel(panelId) {
     if (!panelId) panelId = "tt";
+    if (!canOpenHomePanel(panelId)) panelId = "tt";
     state.activePanel = panelId;
 
     var bar = $("home-func-bar");
@@ -3766,8 +3782,8 @@
     bindFuncBar();
     bindSubjectChoiceCta();
     var hashPanel = (location.hash || "").replace(/^#/, "");
-    if (hashPanel === "subject-choice") {
-      switchHomePanel("subject-choice");
+    if (hashPanel && document.getElementById("home-panel-" + hashPanel) && canOpenHomePanel(hashPanel)) {
+      switchHomePanel(hashPanel);
     } else {
       switchHomePanel(state.activePanel || "tt");
     }

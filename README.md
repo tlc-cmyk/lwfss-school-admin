@@ -69,19 +69,23 @@ COALESCE(auth.jwt() ->> 'email', '') ILIKE '%@g.lwfss.edu.hk'
 3. **值日**：按瀏覽日期讀 `duty_roster`；頂欄顯示「值日：T1 · T2」；無當日值日則隱藏；登入短碼若為值日老師會輕微標示。
 3b. **周會**：按瀏覽日期讀 `weekly_assemblies`（有日期嘅全校周會）；頂欄顯示「周會：主題 · P6–P7」；若當日係循環日 Day 8 但 Sheet 無該日，仍提示「Day 8 時段 · P6–P7」。今日事項會加入周會列。功能欄「Day8 周會」以按月時間軸卡片顯示全年編排（下次／今日摘要、合併同級活動、可按級別篩選）。與頂欄「早會」（`assembly_by_day`）分開。
 3. **今日事項**：優先當日 `calendar_events`（校曆備註／活動／假期／考試，含「關愛月」等；種子見 `db/seed_calendar_events.sql`），再補最多合共 3 條今日 `staff_deadlines`；頂卡內白底 inset、**單行省略**。當日**未有真 DB 資料就唔顯示**。
-4. **功能欄（sticky tabs）**：時間表（預設）／**選科**／班別／課室／**班主任**／**座位表**／文件／會議／即時空堂／**搵課室**／**備忘**／**ICT 題庫**／約開會／**今日拍卡**／**會員付費**（stub）。切換只換下方面板。學生可見時間表、**選科**（只顯示前往學生app的說明與連結）、備忘、ICT 題庫、Day8 周會、日曆。
+4. **功能欄（sticky tabs）**：時間表（預設）／**選科**／班別／課室／**班主任**／**座位表**／文件／會議／即時空堂／**搵課室**／**備忘**／**ICT 題庫**／約開會／**今日拍卡**／**會員付費**（stub）。切換只換下方面板。本系統只供教職員使用；學生會在登入網關被拒絕並引導至學生app。
 5. **下方面板**：預設＝D1–D10 選擇器＋教師下拉＋節卡（P1…；其間插入一般／BF 鐘聲嘅緊湊 早會／小息／午膳列；時間、現正節／休息 highlight、細倒數依選取／今日循環日揀 BF 或一般）；鐘聲類型已喺頂卡 Day N 顯示，唔再喺面板重複標「一般／BF上課時間」或教師姓名塊。**班別／課室** tab＝同一套 D1–D10（與教師時間表共用 `selectedDay`）＋班別（1A–6D）或課室選擇，按 `lessons` 過濾當日課節（教職員可用；學生稍後）。**文件／會議** tab 嵌入 `staff_deadlines` 清單（即將到期／全年、按月分組；教職員專用，學生見友善提示）；**班主任** tab＝按 `class_teachers`（2026-2027）顯示 1A–6D 班主任網格（代碼＋中文名）；撳有時間表嘅老師會切去時間表 tab（代碼別名 LTTJ→LTTT、WWKF→WWK、GG→NET、CKHC→CKH）；底部列教學職中嘅非班主任（`docs/js/form-teachers.js`）；**Day8 周會** tab＝按月時間軸卡片（下次／今日摘要、合併同級活動、可篩中一至中六；`docs/js/weekly-assemblies.js`）；**今日拍卡** tab＝上載 eClass「完整拍卡紀錄」原始數據（UTF-16／UTF-8 TSV），顯示今日已到／未拍卡（對照 `students` 名單）；資料存 `gate_attendance` 供教職員共享（`docs/js/attendance.js`＋`gate-attendance.js`）；**我的課堂** 只按 `class_code|class_no` 顯示閘口拍卡狀態（拍 HH:MM／遲拍≥08:15／未拍），無老師手動點名；**座位表** tab＝教職員為任教／班主任班編座位格（拖曳或點選學生入座）、儲存至 `seating_charts`、瀏覽器列印／另存 PDF（`docs/js/seating.js`）；**即時空堂** tab＝按香港時間＋今日循環日＋一般／BF 鐘聲（Day 5／10＝BF）判斷現正節，列出該節 `lessons` 無課之教師（`short_name`＋`name`；教職員專用）；**備忘** tab＝揀日期、編輯／儲存／刪除當日個人備忘（`personal_memos`）；**搵課室** tab＝揀循環日 D1–D10＋**多選節次**（可同時揀 P1…P7／P8；「全部」＝全選／清除），搵各選節皆空嘅課室（連續可用＝交集；優先普通課室如 301；略過操場；課室名單由時間表推導，無獨立 rooms 表；`docs/js/find-room.js`）；**約開會** tab＝揀 2–8 位同事（`teachers`），按 `lessons`／時間表計 **共同空堂**（單日 D1–D10 或全日週），每節建議可用課室（該節無人用；優先普通課室如 301；`docs/js/meet.js`）。Day 5／10 用 BF 鐘聲，其餘循環日用一般。
 
-Auth 繼續喺 `document` 派 `schooladmin:authed`；教職員／學生規則不變；前端只用 anon key，**唔用** `service_role`。
+Auth 繼續喺 `document` 派 `schooladmin:authed`；只有教職員先會進入系統；前端只用 anon key，**唔用** `service_role`。
 
-### 身分：教職員 vs 學生
+### 身分：只準教職員登入
 
-教師與學生都用 `@g.lwfss.edu.hk` Google 登入。登入後前端以電郵查 `staff` 表：
+只有 `@g.lwfss.edu.hk` Google 帳戶可以嘗試登入。登入後前端以電郵查 `staff` 表：
 
-- **在職員名單** → 教職員介面（教師時間表等）
-- **不在名單** → 學生介面（班別時間表稍後）
+- **在職員名單，且 `is_teaching_staff` 不是 false** → 進入教職員介面
+- **不在名單，或 `is_teaching_staff` 為 false** → 登出，並在網關提示「此系統只供教職員使用。學生請使用學生app。」（連結至 [學生app](https://tlc-cmyk.github.io/lwfss-student-app/)）
+- **查詢職員名單失敗（網絡／API 錯誤）** → 不進入系統，亦不誤判為非教職員；提示「無法確認教職員身分，請稍後再試。」
+- **外網域帳戶** → 拒絕登入
 
-結構見 `db/staff.sql`；種子資料來自「2627職員名單」Google Sheet（另加 IT 主任 `tlc@g.lwfss.edu.hk`）。
+結構見 `db/staff.sql`；種子資料來自「2627職員名單」Google Sheet（另加 IT 主任 `tlc@g.lwfss.edu.hk`）。學生填選科請用學生app；本系統不接受學生提交。
+
+以下四個分頁只供 IT 主任 `tlc@g.lwfss.edu.hk` 使用（電郵全小寫比對）：**選科**、**ICT 題庫**、**今日拍卡**、**日曆**（功能欄的通勝日曆分頁，不是頂欄的日曆事項／天氣／早會／值日）。其他教職員登入後看不到這些分頁，直接開啟 `#subject-choice`、`#ict-quiz`、`#gate-att`、`#almanac` 亦會被帶回時間表。「我的課堂」仍可讀 `gate_attendance` 顯示閘口拍卡狀態。
 
 ### 學生資料庫（2026-2027）
 
@@ -107,13 +111,13 @@ DDL／RLS：`db/seating_charts.sql`（只可為自己任教班／分組建表；
 |----|------|
 | `personal_memos` | 每人每日一列：`owner_email`＋`memo_date`（複合 PK）、`body`、`updated_at` |
 
-DDL／RLS：`db/personal_memos.sql`（SELECT／INSERT／UPDATE／DELETE 僅 `owner_email`＝JWT email；本校 `@g.lwfss.edu.hk`）。前端：sticky 頂卡第三行**只顯示**目前瀏覽日期嘅備忘摘要；功能欄「備忘」面板揀日期編輯／儲存，下方「已寫備忘」清單列每則右側有**更新**（載入編輯）／**刪除**（`docs/js/personal-memo.js`）。教職員同學生登入後都可用。
+DDL／RLS：`db/personal_memos.sql`（SELECT／INSERT／UPDATE／DELETE 僅 `owner_email`＝JWT email；本校 `@g.lwfss.edu.hk`）。前端：sticky 頂卡第三行**只顯示**目前瀏覽日期嘅備忘摘要；功能欄「備忘」面板揀日期編輯／儲存，下方「已寫備忘」清單列每則右側有**更新**（載入編輯）／**刪除**（`docs/js/personal-memo.js`）。此功能僅供已登入教職員使用。
 
 ### ICT 題庫（HKDSE 選擇題練習）
 
-登入後，教職員同學生都可以喺功能欄開「ICT 題庫」，練習考評局《資訊及通訊科技》樣本試卷 Paper 1 甲部（20 題）同練習卷 Paper 1 甲部（40 題，2012）。撳 A–D 後即時標示對錯，正確選項綠色、錯誤紅色；可用上一題／下一題同跳題。作答進度存在該帳戶喺呢部裝置嘅瀏覽器。
+登入後，只有 IT 主任（`tlc@g.lwfss.edu.hk`）可以喺功能欄開「ICT 題庫」，練習考評局《資訊及通訊科技》樣本試卷 Paper 1 甲部（20 題）同練習卷 Paper 1 甲部（40 題，2012）。撳 A–D 後即時標示對錯，正確選項綠色、錯誤紅色；可用上一題／下一題同跳題。作答進度存在該帳戶喺呢部裝置嘅瀏覽器。
 
-題幹、選項、官方答案、附圖同兩份中文試卷一 PDF **只存放喺 Supabase**（`ict_quiz_papers`／`ict_quiz_questions`／`ict_quiz_assets`），前端 `docs/js/ict-quiz.js` 要有有效嘅 `@g.lwfss.edu.hk` Google 工作階段先會向資料庫取題。公開倉庫唔包含試題內容，亦唔好把官方 PDF 放到 `docs/papers/` 或公開 GitHub Pages。
+題幹、選項、官方答案、附圖同兩份中文試卷一 PDF **只存放喺 Supabase**（`ict_quiz_papers`／`ict_quiz_questions`／`ict_quiz_assets`），前端 `docs/js/ict-quiz.js` 要以 `tlc@g.lwfss.edu.hk` 登入先會向資料庫取題（RLS 亦只准此帳戶 SELECT）。公開倉庫唔包含試題內容，亦唔好把官方 PDF 放到 `docs/papers/` 或公開 GitHub Pages。
 
 結構見 `db/ict_quiz.sql`。若要重新匯入，用本機私人題庫目錄（含 `js/data.js`、`images/`、`papers/`）跑 `scripts/seed_ict_quiz.py`（需 `SUPABASE_SERVICE_ROLE_KEY`，唔好把 key 或試題檔提交到呢個倉庫）。試題及評卷參考版權屬香港考試及評核局，僅供本校已登入師生校本練習。
 
@@ -122,7 +126,7 @@ DDL／RLS：`db/personal_memos.sql`（SELECT／INSERT／UPDATE／DELETE 僅 `own
 
 學生填表已改為獨立的 [學生app](https://tlc-cmyk.github.io/lwfss-student-app/)（倉庫：`tlc-cmyk/lwfss-student-app`）。學校行政系統只負責教職員管理，避免兩邊重複提交。
 
-2026-2027 學年中三學生用學校 Google 帳戶（`@g.lwfss.edu.hk`）登入**學生app**後，為 X1／X2／X3 共 21 科填上不重複的優次 1–21，並必須選擇「希望中四修讀數學科的語言」（中文修讀／英文修讀）。教職員在本系統功能欄「選科」查看已提交／未提交名單、各科第一志願人數、匯出 CSV，以及設定改選限期（香港時間）或關閉表格；頁面亦顯示學生app連結以便轉發。學生若登入本行政系統，會看到前往學生app填表的說明與連結。限期過後或老師關閉表格後，學生在學生app仍可查看已提交選擇，但不能再更改。
+2026-2027 學年中三學生用學校 Google 帳戶（`@g.lwfss.edu.hk`）登入**學生app**後，為 X1／X2／X3 共 21 科填上不重複的優次 1–21，並必須選擇「希望中四修讀數學科的語言」（中文修讀／英文修讀）。IT 主任在本系統功能欄「選科」查看已提交／未提交名單、各科第一志願人數、匯出 CSV，以及設定改選限期（香港時間）或關閉表格；頁面亦顯示學生app連結以便轉發。學生若開啟本行政系統並登入，會被拒絕進入並引導至學生app。限期過後或老師關閉表格後，學生在學生app仍可查看已提交選擇，但不能再更改。
 
 | 表 | 說明 |
 |----|------|

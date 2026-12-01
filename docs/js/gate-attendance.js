@@ -746,7 +746,15 @@
     });
   }
 
+  function isTlc() {
+    var auth = window.SchoolAdminAuth;
+    var session = (auth && auth.getSession && auth.getSession()) || window.__schoolAdminSession || null;
+    if (auth && typeof auth.isTlcEmail === "function") return auth.isTlcEmail(session);
+    return !!(session && String(session.email || "").toLowerCase() === "tlc@g.lwfss.edu.hk");
+  }
+
   function show() {
+    if (!isTlc()) return;
     bindUi();
     if (!state.loaded && !state.loading) {
       Promise.all([loadFromCloud(), loadRoster()]).then(function () {

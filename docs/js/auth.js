@@ -8,8 +8,14 @@
   var client = null;
   var publishedEmail = "";
   var gateMessage = "";
+  var gateMessageKind = "";
   var booted = false;
   var staffLookupInflight = "";
+  var STUDENT_APP_URL = "https://tlc-cmyk.github.io/lwfss-student-app/";
+  var TLC_EMAIL = "tlc@g.lwfss.edu.hk";
+  var STAFF_ONLY_GATE_TEXT = "此系統只供教職員使用。學生請使用學生app。";
+  var LOOKUP_ERROR_GATE_TEXT = "無法確認教職員身分，請稍後再試。";
+  var GIS_LOOKUP_ERROR_GATE_TEXT = "無法確認教職員身分，請使用「使用學校 Google 帳戶登入」按鈕登入。";
 
   function $(id) { return document.getElementById(id); }
 
@@ -17,6 +23,19 @@
     if (!email) return false;
     var parts = String(email).toLowerCase().split("@");
     return parts.length === 2 && parts[1] === allowedDomain;
+  }
+
+  function isTlcEmail(sessionOrEmail) {
+    var email = "";
+    if (!sessionOrEmail) return false;
+    if (typeof sessionOrEmail === "string") email = sessionOrEmail;
+    else email = sessionOrEmail.email || "";
+    return String(email).toLowerCase() === TLC_EMAIL;
+  }
+
+  function applyTlcView(session) {
+    if (isTlcEmail(session)) document.documentElement.setAttribute("data-tlc-user", "1");
+    else document.documentElement.removeAttribute("data-tlc-user");
   }
 
   function sessionEmail(session) {
@@ -56,6 +75,7 @@
     if (gate) gate.classList.add("hidden");
     if (app) app.classList.remove("hidden");
     applyRoleView(session);
+    applyTlcView(session);
     var who = $("signed-in-as");
     if (who && session) {
       var name = session.name || "";
@@ -81,15 +101,71 @@
       .replace(/"/g, "&quot;");
   }
 
-  function showGate(message) {
+  function setStaffOnlyGateErr() {
+    var err = $("gate-err");
+    if (!err) return;
+    err.textContent = "";
+    err.appendChild(document.createTextNode("此系統只供教職員使用。學生請使用"));
+    var a = document.createElement("a");
+    a.href = STUDENT_APP_URL;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.textContent = "學生app";
+    err.appendChild(a);
+    err.appendChild(document.createTextNode("。"));
+  }
+
+  function showGate(message, opts) {
     var gate = $("gate");
     var app = $("app");
     if (gate) gate.classList.remove("hidden");
     if (app) app.classList.add("hidden");
     var err = $("gate-err");
-    if (err) err.textContent = message || "";
+    if (err) {
+      if (opts && opts.staffOnly) setStaffOnlyGateErr();
+      else err.textContent = message || "";
+    }
     document.documentElement.removeAttribute("data-app-role");
+    document.documentElement.removeAttribute("data-tlc-user");
     window.__schoolAdminSession = null;
+  }
+
+  function showStoredGate() {
+    if (gateMessageKind === "staff-only") showGate(gateMessage, { staffOnly: true });
+    else showGate(gateMessage);
+  }
+
+  function rejectNonStaffAndSignOut() {
+    publishedEmail = "";
+    gateMessage = STAFF_ONLY_GATE_TEXT;
+    gateMessageKind = "staff-only";
+    showGate(gateMessage, { staffOnly: true });
+    if (client) {
+      client.auth.signOut().catch(function () { /* ignore */ });
+    }
+  }
+
+  function rejectLookupError(message) {
+    publishedEmail = "";
+    gateMessage = message || LOOKUP_ERROR_GATE_TEXT;
+    gateMessageKind = "";
+    showGate(gateMessage);
+  }
+
+  // Pure decision helper: staff row, explicit deny, or lookup/API failure.
+  // Exported on SchoolAdminAuth for tests.
+  function interpretStaffLookup(result) {
+    if (!result || result.error) {
+      return {
+        outcome: "lookup-error",
+        error: (result && result.error && result.error.message) || "staff lookup failed"
+      };
+    }
+    var row = result.data;
+    if (row && row.is_teaching_staff !== false) {
+      return { outcome: "staff", staff: row };
+    }
+    return { outcome: "deny" };
   }
 
   function publish(session) {
@@ -135,16 +211,19 @@
 
   function lookupStaffAndPublish(baseSession) {
     var email = (baseSession.email || "").toLowerCase();
-    var finish = function (role, staffRow, errMsg) {
+    var finishStaff = function (staffRow) {
       if (staffLookupInflight === email) staffLookupInflight = "";
-      baseSession.role = role;
+      baseSession.role = "staff";
       baseSession.staff = staffRow || null;
-      if (errMsg) baseSession.roleLookupError = errMsg;
-      else delete baseSession.roleLookupError;
+      delete baseSession.roleLookupError;
       publish(baseSession);
     };
-    if (!client || !email) {
-      finish("student", null, "");
+    if (!email) {
+      rejectLookupError(LOOKUP_ERROR_GATE_TEXT);
+      return;
+    }
+    if (!client) {
+      rejectLookupError(LOOKUP_ERROR_GATE_TEXT);
       return;
     }
     if (staffLookupInflight === email) return;
@@ -155,28 +234,28 @@
       .eq("email", email)
       .maybeSingle()
       .then(function (result) {
-        if (result && result.error) {
-          // Fail closed for teacher UI: treat as student if lookup fails
-          finish("student", null, result.error.message || "staff lookup failed");
+        if (staffLookupInflight === email) staffLookupInflight = "";
+        var decision = interpretStaffLookup(result);
+        if (decision.outcome === "lookup-error") {
+          rejectLookupError(LOOKUP_ERROR_GATE_TEXT);
           return;
         }
-        var row = result && result.data;
-        if (row && row.is_teaching_staff !== false) {
-          // Prefer staff Chinese name when available
-          if (row.name) baseSession.name = row.name;
-          finish("staff", row, "");
-        } else {
-          finish("student", null, "");
+        if (decision.outcome === "staff") {
+          if (decision.staff && decision.staff.name) baseSession.name = decision.staff.name;
+          finishStaff(decision.staff);
+          return;
         }
+        rejectNonStaffAndSignOut();
       })
-      .catch(function (e) {
-        finish("student", null, e && e.message ? e.message : "staff lookup failed");
+      .catch(function () {
+        if (staffLookupInflight === email) staffLookupInflight = "";
+        rejectLookupError(LOOKUP_ERROR_GATE_TEXT);
       });
   }
 
   function acceptSupabaseSession(session) {
     if (!session || !session.user) {
-      if (!publishedEmail && !loadEmergency()) showGate(gateMessage);
+      if (!publishedEmail && !loadEmergency()) showStoredGate();
       return;
     }
     var email = sessionEmail(session);
@@ -184,6 +263,7 @@
       var shown = email || "未知帳戶";
       publishedEmail = "";
       gateMessage = "只允許 @" + allowedDomain + " 學校帳戶登入（你使用了 " + shown + "）";
+      gateMessageKind = "";
       showGate(gateMessage);
       if (client) {
         client.auth.signOut().catch(function () { /* ignore */ });
@@ -200,6 +280,7 @@
       return;
     }
     gateMessage = "";
+    gateMessageKind = "";
     publishedEmail = email;
     var user = session.user;
     var meta = user.user_metadata || {};
@@ -299,18 +380,9 @@
       if (err) err.textContent = "此 Google 帳戶尚未驗證電郵";
       return;
     }
-    publishedEmail = email;
-    publish({
-      email: email,
-      name: payload.name || payload.given_name || email.split("@")[0],
-      picture: payload.picture || "",
-      sub: payload.sub || "",
-      at: Date.now(),
-      method: "google",
-      role: "student",
-      staff: null
-    });
-    if (err) err.textContent = "";
+    // GIS has no Supabase session, so the staff allowlist cannot be verified.
+    publishedEmail = "";
+    rejectLookupError(GIS_LOOKUP_ERROR_GATE_TEXT);
   }
 
   function initOptionalGis() {
@@ -326,7 +398,7 @@
       var note = document.createElement("p");
       note.className = "muted";
       note.style.margin = "8px 0";
-      note.textContent = "備援：GIS 按鈕（沒有 Supabase 工作階段，時間表只會用本地備份）";
+      note.textContent = "備援 GIS 按鈕無法確認教職員身分，請使用上方「使用學校 Google 帳戶登入」。";
       slot.appendChild(note);
       var mount = document.createElement("div");
       slot.appendChild(mount);
@@ -507,7 +579,13 @@
         location.reload();
       }
     },
-    emailAllowed: emailAllowed
+    emailAllowed: emailAllowed,
+    isTlcEmail: isTlcEmail,
+    interpretStaffLookup: interpretStaffLookup,
+    STUDENT_APP_URL: STUDENT_APP_URL,
+    STAFF_ONLY_GATE_TEXT: STAFF_ONLY_GATE_TEXT,
+    LOOKUP_ERROR_GATE_TEXT: LOOKUP_ERROR_GATE_TEXT,
+    TLC_EMAIL: TLC_EMAIL
   };
 
   if (document.readyState === "loading") {

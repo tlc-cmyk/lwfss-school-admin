@@ -39,9 +39,10 @@ COMMENT ON COLUMN public.gate_attendance.source IS 'upload | sample';
 ALTER TABLE public.gate_attendance ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS school_read_gate_attendance ON public.gate_attendance;
-CREATE POLICY school_read_gate_attendance ON public.gate_attendance
+DROP POLICY IF EXISTS staff_read_gate_attendance ON public.gate_attendance;
+CREATE POLICY staff_read_gate_attendance ON public.gate_attendance
   FOR SELECT TO authenticated
-  USING (COALESCE((auth.jwt() ->> 'email'::text), ''::text) ~~* '%@g.lwfss.edu.hk'::text);
+  USING ((SELECT public.is_staff()));
 
 DROP POLICY IF EXISTS staff_insert_gate_attendance ON public.gate_attendance;
 CREATE POLICY staff_insert_gate_attendance ON public.gate_attendance

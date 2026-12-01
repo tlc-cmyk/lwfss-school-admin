@@ -578,6 +578,7 @@ html:not([data-theme="dark"]) .day-tab.bf.active {
   margin-bottom: 10px;
 }
 .gate .err { color: var(--danger); font-size: 0.85rem; min-height: 1.2em; margin-bottom: 6px; }
+.gate .err a { color: inherit; font-weight: 600; text-decoration: underline; }
 .hidden { display: none !important; }
 
 .footer {
@@ -3568,6 +3569,20 @@ html[data-app-role="staff"] .home-func-tab[data-role-view="staff"] {
   display: inline-flex;
 }
 html[data-app-role="staff"] .tt-student-block { display: none !important; }
+
+/* TLC-only tabs (選科 / ICT 題庫 / 今日拍卡 / 日曆): hidden unless tlc@g.lwfss.edu.hk */
+.home-func-tab[data-tlc-only] {
+  display: none !important;
+}
+html[data-tlc-user="1"] .home-func-tab[data-tlc-only] {
+  display: inline-flex !important;
+}
+html[data-tlc-user="1"][data-layout="desktop"] .home-func-tab[data-tlc-only] {
+  display: flex !important;
+}
+html:not([data-tlc-user="1"]) .home-panel[data-tlc-only] {
+  display: none !important;
+}
 
 /* —— 會員付費 panel (stub) + interactive jelly + #022 sheen —— */
 .home-panel-member-pay .home-member-pay-card {

@@ -76,6 +76,13 @@
     return String((session && session.email) || "").trim().toLowerCase();
   }
 
+  function isTlc(session) {
+    var auth = window.SchoolAdminAuth;
+    if (auth && typeof auth.isTlcEmail === "function") return auth.isTlcEmail(session || getSession());
+    var s = session || getSession();
+    return !!(s && sessionEmail(s) === "tlc@g.lwfss.edu.hk");
+  }
+
   function canUseCloud(session) {
     if (!session || session.method !== "supabase") return false;
     var email = sessionEmail(session);
@@ -1103,15 +1110,14 @@
       renderError("選科系統需要以學校 Google 帳戶（@g.lwfss.edu.hk）登入後使用。");
       return;
     }
+    if (!isTlc(session)) {
+      return;
+    }
     if (loading) return;
     loading = true;
     try {
-      if (session.role === "staff") {
-        await loadStaffData();
-        renderStaff();
-      } else {
-        renderStudentRedirect();
-      }
+      await loadStaffData();
+      renderStaff();
       loaded = true;
     } catch (e) {
       renderError(errText(e) || "載入選科系統時發生錯誤。");

@@ -1,6 +1,6 @@
 -- Staff allowlist (Supabase Postgres)
 -- Applied via MCP migration: create_staff_allowlist
--- Role rule: email in staff → teacher/staff UI; else → student
+-- Role rule: email in staff and is_teaching_staff is not false → staff UI; else the admin app signs out and points students to the student app
 
 CREATE TABLE IF NOT EXISTS public.staff (
   email text PRIMARY KEY,
@@ -25,3 +25,14 @@ CREATE POLICY school_read_staff ON public.staff
 
 REVOKE ALL ON TABLE public.staff FROM anon;
 GRANT SELECT ON TABLE public.staff TO authenticated;
+
+-- TLC (IT coordinator) helper used by TLC-only admin modules and their RLS.
+-- jwt_email() is defined in db/personal_memos.sql / db/seating_charts.sql.
+CREATE OR REPLACE FUNCTION public.is_tlc()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SET search_path TO 'public'
+AS $$
+  SELECT public.jwt_email() = 'tlc@g.lwfss.edu.hk';
+$$;

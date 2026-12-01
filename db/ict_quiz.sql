@@ -1,6 +1,6 @@
 -- ICT 題庫（HKDSE ICT 樣本試卷／練習卷甲部選擇題）— Supabase Postgres
 -- 題幹、選項、答案與官方 PDF／圖表只存放在此專案資料庫，不要寫進公開倉庫的 docs/。
--- RLS: 只有已登入、電郵以 @g.lwfss.edu.hk 結尾的帳戶可以 SELECT。無公開讀取、無前端寫入。
+-- RLS: 只有 TLC（tlc@g.lwfss.edu.hk）可以 SELECT。無公開讀取、無前端寫入。學生app 不用這些表。
 
 CREATE TABLE IF NOT EXISTS public.ict_quiz_papers (
   id text PRIMARY KEY,
@@ -53,9 +53,9 @@ CREATE TABLE IF NOT EXISTS public.ict_quiz_assets (
 COMMENT ON TABLE public.ict_quiz_papers IS
   'HKDSE ICT official sample/practice MC papers (metadata only in public repo; stems live in DB)';
 COMMENT ON TABLE public.ict_quiz_questions IS
-  'Official HKEAA MC stems, options and answers; SELECT for school-domain accounts only';
+  'Official HKEAA MC stems, options and answers; SELECT for TLC (tlc@g.lwfss.edu.hk) only';
 COMMENT ON TABLE public.ict_quiz_assets IS
-  'Official Paper 1 PDFs and question figures; SELECT for school-domain accounts only';
+  'Official Paper 1 PDFs and question figures; SELECT for TLC (tlc@g.lwfss.edu.hk) only';
 COMMENT ON COLUMN public.ict_quiz_assets.path IS
   'Stable path used in stem HTML (images/...) or paper.pdf_path (papers/...)';
 COMMENT ON COLUMN public.ict_quiz_questions.answer IS
@@ -69,19 +69,19 @@ DROP POLICY IF EXISTS ict_quiz_papers_select ON public.ict_quiz_papers;
 CREATE POLICY ict_quiz_papers_select ON public.ict_quiz_papers
   FOR SELECT
   TO authenticated
-  USING (public.is_school_email());
+  USING ((SELECT public.is_tlc()));
 
 DROP POLICY IF EXISTS ict_quiz_questions_select ON public.ict_quiz_questions;
 CREATE POLICY ict_quiz_questions_select ON public.ict_quiz_questions
   FOR SELECT
   TO authenticated
-  USING (public.is_school_email());
+  USING ((SELECT public.is_tlc()));
 
 DROP POLICY IF EXISTS ict_quiz_assets_select ON public.ict_quiz_assets;
 CREATE POLICY ict_quiz_assets_select ON public.ict_quiz_assets
   FOR SELECT
   TO authenticated
-  USING (public.is_school_email());
+  USING ((SELECT public.is_tlc()));
 
 REVOKE ALL ON TABLE public.ict_quiz_papers FROM anon, public, authenticated;
 REVOKE ALL ON TABLE public.ict_quiz_questions FROM anon, public, authenticated;

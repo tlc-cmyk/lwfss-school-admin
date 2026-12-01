@@ -302,14 +302,14 @@ DROP POLICY IF EXISTS subject_choice_rounds_insert ON public.subject_choice_roun
 CREATE POLICY subject_choice_rounds_insert ON public.subject_choice_rounds
   FOR INSERT
   TO authenticated
-  WITH CHECK ((SELECT public.is_staff()));
+  WITH CHECK ((SELECT public.is_tlc()));
 
 DROP POLICY IF EXISTS subject_choice_rounds_update ON public.subject_choice_rounds;
 CREATE POLICY subject_choice_rounds_update ON public.subject_choice_rounds
   FOR UPDATE
   TO authenticated
-  USING ((SELECT public.is_staff()))
-  WITH CHECK ((SELECT public.is_staff()));
+  USING ((SELECT public.is_tlc()))
+  WITH CHECK ((SELECT public.is_tlc()));
 
 DROP POLICY IF EXISTS subject_choice_submissions_select ON public.subject_choice_submissions;
 CREATE POLICY subject_choice_submissions_select ON public.subject_choice_submissions
@@ -319,7 +319,7 @@ CREATE POLICY subject_choice_submissions_select ON public.subject_choice_submiss
     (SELECT public.is_school_email())
     AND (
       owner_email = (SELECT public.jwt_email())
-      OR (SELECT public.is_staff())
+      OR (SELECT public.is_tlc())
     )
   );
 
@@ -344,7 +344,7 @@ CREATE POLICY subject_choice_submissions_update ON public.subject_choice_submiss
         owner_email = (SELECT public.jwt_email())
         AND public.subject_choice_round_is_open(academic_year)
       )
-      OR (SELECT public.is_staff())
+      OR (SELECT public.is_tlc())
     )
   )
   WITH CHECK (
@@ -354,7 +354,7 @@ CREATE POLICY subject_choice_submissions_update ON public.subject_choice_submiss
         owner_email = (SELECT public.jwt_email())
         AND public.subject_choice_round_is_open(academic_year)
       )
-      OR (SELECT public.is_staff())
+      OR (SELECT public.is_tlc())
     )
   );
 
@@ -362,7 +362,7 @@ DROP POLICY IF EXISTS subject_choice_submissions_delete ON public.subject_choice
 CREATE POLICY subject_choice_submissions_delete ON public.subject_choice_submissions
   FOR DELETE
   TO authenticated
-  USING ((SELECT public.is_staff()));
+  USING ((SELECT public.is_tlc()));
 
 REVOKE ALL ON TABLE public.subject_choice_subjects FROM anon, public, authenticated;
 REVOKE ALL ON TABLE public.subject_choice_rounds FROM anon, public, authenticated;
