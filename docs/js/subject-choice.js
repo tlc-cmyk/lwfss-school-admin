@@ -239,7 +239,7 @@
     if (issues.invalid.length) return "優次必須是 1 至 23 的整數。";
     if (Object.keys(issues.clash).length) return "優次數字不可以重複。請檢查標示為重複的科目。";
     if (issues.missing) return "尚有 " + issues.missing + " 科未填優次。請為全部 23 科填上 1 至 23，數字不可重複。";
-    if (!mathsLanguage) return "請選擇來年數學科修讀的語言（中文修讀或英文修讀）。";
+    if (!mathsLanguage) return "請選擇來年數學科必修部份修讀的語言（中文修讀或英文修讀）。";
     if (!identity.confirmed) return "請先確認班別、學號與姓名。";
     return "已填妥 1 至 23，可以提交。";
   }
@@ -250,7 +250,7 @@
     if (/改選限期已過|表格已關閉/.test(msg)) return "改選限期已過或表格已關閉，現在不能提交或更改。";
     if (/優次數字不可重複/.test(msg)) return "優次數字不可重複。";
     if (/必須為全部 \d+|必須填滿/.test(msg)) return "必須為全部 23 個科目各填一個不重複的優次（1 至 23）。";
-    if (/數學科修讀的語言/.test(msg)) return "請選擇來年數學科修讀的語言（中文或英文）。";
+    if (/數學科(?:必修部份)?修讀的語言/.test(msg)) return "請選擇來年數學科必修部份修讀的語言（中文或英文）。";
     if (/找不到對應的(中三)?學生名單/.test(msg)) return "找不到對應的學生名單記錄，請核對班別與學號。";
     if (/不能更改已提交的班別/.test(msg)) return "不能更改已提交的班別或學號。如填錯，請聯絡老師。";
     if (/duplicate key|unique/i.test(msg) && /class/i.test(msg)) {
@@ -482,9 +482,9 @@
 
     var maths =
       '<fieldset class="sc-card sc-maths" id="sc-maths-fs"' + (disabled ? " disabled" : "") + ">" +
-        "<legend>希望中四修讀數學科的語言</legend>" +
-        '<p class="sc-hint">來年數學科修讀的語言（必選）</p>' +
-        '<div class="sc-maths-opts" role="radiogroup" aria-label="來年數學科修讀的語言">' +
+        "<legend>希望中四修讀數學科必修部份的語言</legend>" +
+        '<p class="sc-hint">來年數學科必修部份修讀的語言（必選）</p>' +
+        '<div class="sc-maths-opts" role="radiogroup" aria-label="來年數學科必修部份修讀的語言">' +
           '<label class="sc-radio"><input type="radio" name="sc-maths" value="中文"' +
             (mathsLanguage === "中文" ? " checked" : "") + (disabled ? " disabled" : "") +
             '> <span>中文修讀</span></label>' +
@@ -904,7 +904,7 @@
             '<label>班別 <select id="sc-filter-class">' +
               '<option value="">全部</option>' + classOpts +
             "</select></label>" +
-            '<label>數學語言 <select id="sc-filter-maths">' +
+            '<label>數學必修部份語言 <select id="sc-filter-maths">' +
               '<option value="">全部</option>' +
               '<option value="中文"' + (staffFilter.maths === "中文" ? " selected" : "") + ">中文修讀</option>" +
               '<option value="英文"' + (staffFilter.maths === "英文" ? " selected" : "") + ">英文修讀</option>" +
@@ -919,7 +919,7 @@
           '<div class="sc-table-wrap">' +
             '<table class="sc-admin-table">' +
               "<thead><tr>" +
-                "<th>班別</th><th>學號</th><th>姓名</th><th>狀態</th><th>數學語言</th>" +
+                "<th>班別</th><th>學號</th><th>姓名</th><th>狀態</th><th>數學必修部份語言</th>" +
                 "<th>各組第一志願</th><th>最後儲存</th><th>提交帳戶</th><th></th>" +
               "</tr></thead>" +
               "<tbody>" + tableRows + "</tbody>" +
@@ -1038,7 +1038,7 @@
 
   function exportCsv() {
     var rows = filteredRosterRows();
-    var cols = ["班別", "學號", "中文姓名", "英文姓名", "狀態", "數學語言", "提交帳戶", "首次提交", "最後儲存", "X1第一志願", "X2第一志願", "X3第一志願"];
+    var cols = ["班別", "學號", "中文姓名", "英文姓名", "狀態", "數學必修部份語言", "提交帳戶", "首次提交", "最後儲存", "X1第一志願", "X2第一志願", "X3第一志願"];
     subjects.slice().sort(function (a, b) {
       if (a.block !== b.block) return a.block < b.block ? -1 : 1;
       return a.sort_order - b.sort_order;
@@ -1094,7 +1094,7 @@
         "</header>" +
         '<section class="sc-card" aria-label="前往學生app">' +
           "<p>中三升中四選科已改為在獨立的<strong>學生app</strong>填寫，學校行政系統不再接受學生提交，以免兩邊重複。</p>" +
-          "<p>請用學校 Google 帳戶（@g.lwfss.edu.hk）登入學生app。若你的登入電郵已在學生名單上，系統會自動確認班別與姓名；否則請自行選擇班別與學號。然後填上 1 至 23 優次，並選擇來年數學科修讀語言。</p>" +
+          "<p>請用學校 Google 帳戶（@g.lwfss.edu.hk）登入學生app。若你的登入電郵已在學生名單上，系統會自動確認班別與姓名；否則請自行選擇班別與學號。然後填上 1 至 23 優次，並選擇來年數學科必修部份修讀的語言。</p>" +
           '<p class="sc-actions" style="text-align:left;margin-top:12px">' +
             '<a class="btn" id="sc-open-student-app" href="' + url + '">前往學生app填寫選科</a>' +
           "</p>" +

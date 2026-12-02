@@ -90,7 +90,7 @@ COMMENT ON TABLE public.subject_choice_submissions IS
 COMMENT ON COLUMN public.subject_choice_submissions.ranks IS
   'JSON object keyed by subject code, values integers 1–23, each used once; ranks 1–21 cycle X1,X2,X3; ranks 22–23 are X3';
 COMMENT ON COLUMN public.subject_choice_submissions.maths_language IS
-  '希望中四修讀數學科的語言：中文 or 英文';
+  '希望中四修讀數學科必修部份的語言：中文 or 英文';
 COMMENT ON COLUMN public.subject_choice_submissions.owner_email IS
   'Lowercased Google Workspace email of the student who submitted';
 
@@ -188,7 +188,7 @@ BEGIN
   END IF;
 
   IF NEW.maths_language NOT IN ('中文', '英文') THEN
-    RAISE EXCEPTION '請選擇來年數學科修讀的語言（中文或英文）'
+    RAISE EXCEPTION '請選擇來年數學科必修部份修讀的語言（中文或英文）'
       USING ERRCODE = 'check_violation';
   END IF;
 
