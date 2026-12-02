@@ -348,10 +348,20 @@
       .map(function (s) { return s.class_no; });
   }
 
+  function followsMathsLanguage(s) {
+    return !!(s && s.code === "x3_m2");
+  }
+
   function mediumBadge(s) {
+    if (followsMathsLanguage(s)) return "";
     var lab = MEDIUM_LABEL[s.medium];
     if (!lab) return "";
     return '<span class="sc-medium sc-medium-' + escapeHtml(s.medium) + '">' + lab + "</span>";
+  }
+
+  function mathsLangFollowNote(s) {
+    if (!followsMathsLanguage(s)) return "";
+    return '<span class="sc-m2-lang-note">必須與數學科必修部份相同語言</span>';
   }
 
   function renderStudentShell() {
@@ -508,7 +518,7 @@
           '<th scope="row">' +
             '<label for="sc-rank-' + escapeHtml(s.code) + '">' +
               '<span class="sc-subj-name">' + escapeHtml(s.display_name) + "</span>" +
-              mediumBadge(s) +
+              mediumBadge(s) + mathsLangFollowNote(s) +
             "</label>" +
           "</th>" +
           "<td>" +

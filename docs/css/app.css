@@ -6670,6 +6670,19 @@ html[data-theme="dark"] .ict-quiz-stem .q-fig { background: #fff; }
 }
 .sc-table td { width: 4.4rem; text-align: right; }
 .sc-subj-name { margin-right: 4px; }
+.sc-m2-lang-note,
+.si-m2-lang-note {
+  display: block;
+  flex: 1 1 100%;
+  margin: 2px 0 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--primary-dark);
+}
+.si-m2-lang-note { margin: 0 0 10px; font-size: 0.86rem; }
+.si-card-open .sc-m2-lang-note { margin-top: 4px; }
+
 .sc-row.sc-apl .sc-subj-name,
 .sc-apl {
   color: #c45c7a;
